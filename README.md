@@ -33,7 +33,7 @@ Tecnologia: HTML + JavaScript (Vite), [Supabase](https://supabase.com) para as c
 A *anon key* é pública por natureza: a segurança vem das regras RLS do ficheiro SQL. **Nunca** ponha a *service_role key* no site.
 
 ### 3. Antes de usar com dados reais
-- Preencha os campos `[ ]` em `privacidade.html` (responsável e contacto) e peça a revisão a um jurista.
+- A `privacidade.html` já tem o responsável e o contacto preenchidos; convém pedir a revisão a um jurista.
 - Como o site não envia emails, quem esquecer a palavra-passe não a recupera sozinho. Quem gere o Supabase pode definir uma nova em **Authentication → Users → (utilizador) → Reset password / Update user**.
 
 ## Desenvolvimento
@@ -57,7 +57,7 @@ Os testes da base de dados (`tests/db.test.mjs`) correm o SQL num PostgreSQL em 
 | Ficheiro | O que é |
 |---|---|
 | `index.html` | Entrar / Criar conta, ecrã do ponto e janelas "Os meus dados" |
-| `privacidade.html` | Política de privacidade (a completar) |
+| `privacidade.html` | Política de privacidade |
 | `src/main.js` | Lógica do site (sessão, marcações, ecrãs) |
 | `src/calc.js` | Cálculo de horas, saldo, banco de horas e valor |
 | `src/report.js` | PDF e CSV do mês |
