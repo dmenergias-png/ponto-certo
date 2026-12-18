@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponto Certo — registo de horas</title>
+<meta name="description" content="Registe a entrada e a saída do trabalho, veja as horas e o banco de horas, e descarregue o registo mensal em PDF com os seus dados e os da empresa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+
+<!-- Entrar / Criar conta -->
+<div id="vAuth" hidden>
+  <div class="hero">
+    <div class="clockface" id="heroClock">--<span>:</span>--</div>
+    <h1>Ponto Certo</h1>
+    <p>Registe a entrada e a saída com um toque, veja as horas do mês e descarregue o registo em PDF com os seus dados e os da empresa, pronto a assinar.</p>
+  </div>
+  <div class="authbox">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabIn" aria-selected="true">Entrar</button>
+      <button type="button" role="tab" id="tabUp" aria-selected="false">Criar conta</button>
+    </div>
+
+    <form id="fIn" class="card" novalidate>
+      <h2>Entrar</h2>
+      <label>Email<input type="email" id="inEmail" autocomplete="email" required></label>
+      <label>Palavra-passe<input type="password" id="inPw" autocomplete="current-password" required></label>
+      <p class="err" id="inErr" role="alert"></p>
+      <button type="submit" class="pri">Entrar</button>
+      <p class="note">Esqueceu a palavra-passe? Este site não envia emails, por isso não a consegue recuperar sozinho. Fale com quem gere o site.</p>
+    </form>
+
+    <form id="fUp" class="card" novalidate hidden>
+      <h2>Criar conta</h2>
+      <fieldset>
+        <legend>Acesso</legend>
+        <label><span>Email <b>*</b></span><input type="email" id="upEmail" autocomplete="email" required></label>
+        <label><span>Palavra-passe <b>*</b></span><input type="password" id="upPw" autocomplete="new-password" minlength="8" required></label>
+      </fieldset>
+      <div id="upFields"></div>
+      <p class="err" id="upErr" role="alert"></p>
+      <button type="submit" class="pri">Criar conta</button>
+      <p class="note">Os dados ficam guardados na sua conta e só você os vê. <a href="/privacidade.html">Política de privacidade</a>.</p>
+    </form>
+  </div>
+</div>
+
+<!-- Completar dados (conta sem perfil) -->
+<div id="vSetup" hidden>
+  <main style="grid-template-columns:minmax(0,1fr);max-width:760px">
+    <form id="fSetup" class="card" novalidate>
+      <h2>Complete os seus dados</h2>
+      <p class="note">Estes dados aparecem no PDF do registo mensal.</p>
+      <div id="setupFields"></div>
+      <p class="err" id="setupErr" role="alert"></p>
+      <div class="row"><button type="submit" class="pri">Guardar e continuar</button><button type="button" class="out">Sair</button></div>
+    </form>
+  </main>
+</div>
+
+<!-- Aplicação -->
+<div id="vApp" hidden>
+  <header>
+    <div><h1>Ponto Certo</h1><span id="who"></span></div>
+    <div class="row">
+      <button type="button" id="bDados">Os meus dados</button>
+      <button type="button" class="out">Sair</button>
+    </div>
+  </header>
+  <main>
+    <section id="clock" aria-label="Relógio de ponto">
+      <div id="date"></div>
+      <div id="now" class="big">--:--</div>
+      <div id="state"><i id="dot"></i><span id="stxt">A carregar…</span></div>
+      <button id="punch" type="button" disabled>Registar entrada</button>
+      <div class="kpis">
+        <div><small>Trabalhado hoje</small><b id="kWork">0h00</b></div>
+        <div><small id="lLeft">Falta para jornada</small><b id="kLeft">8h00</b></div>
+        <div><small id="lOut">Saída prevista</small><b id="kOut">--:--</b></div>
+      </div>
+      <div id="ident"></div>
+    </section>
+
+    <div class="col">
+      <section aria-labelledby="hDay">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 id="hDay" style="margin:0">Marcações de hoje</h2>
+          <input type="date" id="dayPick" aria-label="Dia" style="width:auto">
+        </div>
+        <ol id="today"></ol>
+        <p class="empty" id="noPunch">Nenhuma marcação neste dia.</p>
+        <div class="row" style="margin-top:10px">
+          <input type="time" id="manT" aria-label="Hora da marcação manual">
+          <button type="button" id="manAdd">Adicionar marcação</button>
+          <button type="button" id="undo" hidden>Desfazer</button>
+        </div>
+        <p class="note" style="margin-top:8px">O botão vermelho usa a hora do servidor. Marcações adicionadas ou corrigidas à mão ficam assinaladas com * no PDF.</p>
+      </section>
+
+      <section aria-labelledby="hMonth">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h2 id="hMonth" style="margin:0">Mês</h2>
+          <div class="row">
+            <button type="button" id="mPrev" aria-label="Mês anterior">‹</button>
+            <strong id="mName" style="min-width:9em;text-align:center"></strong>
+            <button type="button" id="mNext" aria-label="Mês seguinte">›</button>
+          </div>
+        </div>
+        <div class="sum">
+          <div><small>Horas no mês</small><b id="sTot">0h00</b></div>
+          <div><small>Dias trabalhados</small><b id="sDays">0</b></div>
+          <div><small id="lBal">Saldo do mês</small><b id="sBal">0h00</b></div>
+        </div>
+        <p class="note" id="bank" style="margin:-6px 0 12px"></p>
+        <div id="bars" role="list"></div>
+        <div class="report">
+          <h3>Relatório do mês</h3>
+          <button type="button" id="pdfBtn" class="dk">Descarregar PDF</button>
+          <div class="row"><button type="button" id="csvBtn">Descarregar CSV</button></div>
+          <p class="note">O PDF inclui os seus dados, os da empresa, todas as marcações do mês, os totais e as linhas para assinatura.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer><a href="/privacidade.html">Política de privacidade</a></footer>
+</div>
+
+<!-- Os meus dados -->
+<dialog id="dDados" aria-labelledby="hDados">
+  <form id="fEdit" class="card" novalidate>
+    <h2 id="hDados">Os meus dados</h2>
+    <div id="editFields"></div>
+    <p class="err" id="editErr" role="alert"></p>
+    <div class="row"><button type="submit" class="pri">Guardar</button><button type="button" class="close">Cancelar</button></div>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <div class="row">
+      <button type="button" id="bPw">Alterar palavra-passe</button>
+      <button type="button" id="bDel" class="link" style="color:var(--red)">Apagar a minha conta</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dPw" aria-labelledby="hPw">
+  <form id="fPw" class="card" novalidate>
+    <h2 id="hPw">Alterar palavra-passe</h2>
+    <label>Nova palavra-passe (mín. 8 caracteres)<input type="password" id="pw1" autocomplete="new-password" minlength="8"></label>
+    <label>Repetir<input type="password" id="pw2" autocomplete="new-password"></label>
+    <p class="err" id="pwErr" role="alert"></p>
+    <div class="row"><button type="submit" class="pri">Guardar</button><button type="button" class="close">Cancelar</button></div>
+  </form>
+</dialog>
+
+<dialog id="dDel" aria-labelledby="hDel">
+  <form id="fDel" class="card" novalidate>
+    <h2 id="hDel">Apagar a conta?</h2>
+    <p>Isto apaga a sua conta, os seus dados e todas as marcações, para sempre. Descarregue antes os PDFs de que precisa.</p>
+    <label>Escreva APAGAR para confirmar<input type="text" id="delTxt" autocomplete="off"></label>
+    <p class="err" id="delErr" role="alert"></p>
+    <div class="row"><button type="submit" class="pri">Apagar tudo</button><button type="button" class="close">Cancelar</button></div>
+  </form>
+</dialog>
+
+<div id="msg" role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
