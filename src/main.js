@@ -16,7 +16,7 @@ const errMsg = e => {
   return m;
 };
 
-const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const URL_ = import.meta.env.VITE_SUPABASE_URL, KEY_ = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
 const sb = URL_ && KEY_ ? createClient(URL_, KEY_) : null;
 
 // ---------- campos do perfil (registo, completar dados, editar) ----------
@@ -361,7 +361,7 @@ setInterval(() => { renderClock(); if (perfil && new Date().getSeconds() === 0) 
 renderClock();
 if (!sb) {
   show('vAuth');
-  $('inErr').textContent = 'O site ainda não está ligado à base de dados: falta configurar VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY (ver README).';
+  $('inErr').textContent = 'O site ainda não está ligado à base de dados: falta configurar VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY (ver README).';
 } else {
   let current;
   sb.auth.onAuthStateChange((ev, session) => {

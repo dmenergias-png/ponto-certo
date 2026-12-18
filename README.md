@@ -26,7 +26,7 @@ Tecnologia: HTML + JavaScript (Vite), [Supabase](https://supabase.com) para as c
 2. Em https://vercel.com → **Add New → Project**, importe o repositório. A Vercel deteta o Vite sozinha.
 3. Em **Environment Variables**, adicione:
    - `VITE_SUPABASE_URL` = Project URL
-   - `VITE_SUPABASE_ANON_KEY` = anon public key
+   - `VITE_SUPABASE_PUBLISHABLE_KEY` = publishable key (`sb_publishable_…`; a antiga «anon public» também serve)
 4. Carregue em **Deploy**. O site fica em `https://<nome>.vercel.app`. Pode ligar um domínio próprio em **Settings → Domains**.
 5. No Supabase, em **Authentication → URL Configuration**, ponha o endereço do site em **Site URL**.
 
