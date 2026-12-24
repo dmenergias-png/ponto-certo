@@ -103,7 +103,7 @@ renderFields($('setupFields'), 'su');
 renderFields($('editFields'), 'ed');
 
 // ---------- estado ----------
-let user = null, perfil = null, byDay = {}, sel = key(new Date()), month = new Date(), last = null, loaded = false;
+let pendente = null, user = null, perfil = null, byDay = {}, sel = key(new Date()), month = new Date(), last = null, loaded = false;
 month.setDate(1);
 const nowMin = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 const today = () => key(new Date());
@@ -144,11 +144,13 @@ $('fUp').addEventListener('submit', e => {
       if ($('upPw').value.length < 8) throw new Error('A palavra-passe tem de ter pelo menos 8 caracteres.');
     } catch (err) { $('upErr').textContent = err.message; return; }
     const meta = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v == null ? '' : String(v)]));
+    pendente = d; // o que a pessoa preencheu vale já, mesmo que a sessão abra antes do upsert terminar
     const { data, error } = await sb.auth.signUp({ email: $('upEmail').value.trim(), password: $('upPw').value, options: { data: meta } });
-    if (error) { $('upErr').textContent = errMsg(error); return; }
-    if (!data.session) { $('upErr').textContent = ''; toast('Conta criada. Confirme o email que recebeu e depois entre.'); tab(false); return; }
+    if (error) { pendente = null; $('upErr').textContent = errMsg(error); return; }
+    if (!data.session) { pendente = null; $('upErr').textContent = ''; toast('Conta criada. Confirme o email que recebeu e depois entre.'); tab(false); return; }
     // o perfil é criado na base de dados; aqui garante-se que fica com todos os campos
-    await sb.from('perfis').upsert({ id: data.user.id, ...d });
+    const { error: e2 } = await sb.from('perfis').upsert({ id: data.user.id, ...d });
+    if (e2) toast('Conta criada, mas alguns dados não foram guardados: ' + errMsg(e2) + ' Confirme em "Os meus dados".');
   });
 });
 document.querySelectorAll('.out').forEach(b => b.addEventListener('click', () => sb.auth.signOut()));
@@ -371,7 +373,8 @@ async function onSession(session) {
     fillFields('su', { ...m, jornada_min: Number(m.jornada_min) || 480, intervalo_min: Number(m.intervalo_min) || 60 });
     show('vSetup'); return;
   }
-  perfil = data;
+  perfil = pendente ? { ...data, ...pendente } : data;
+  pendente = null;
   startApp();
 }
 
