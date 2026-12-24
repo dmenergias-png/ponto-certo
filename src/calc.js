@@ -29,7 +29,26 @@ export function worked(marks, isToday, nowMin) {
 
 export const isWorkday = (k, cfg) => String(cfg.dias_uteis ?? '12345').includes(String(parseKey(k).getDay()));
 export const target = (k, cfg) => cfg.modalidade !== 'hora' && isWorkday(k, cfg) ? (cfg.jornada_min ?? 480) : 0;
-export const value = (w, cfg) => Math.round(w / 60 * Number(cfg.valor_hora || 0) * 100) / 100;
+// Minutos a pagar num dia (só na modalidade por hora):
+// hora fechada — minutos acima da tolerância contam como mais 1 hora, até à tolerância não contam;
+// mínimo — num dia com trabalho, abaixo do mínimo paga-se o mínimo.
+export function billable(w, cfg) {
+  w = Math.max(Number(w) || 0, 0);
+  if (cfg.modalidade !== 'hora' || w <= 0) return w;
+  let b = w;
+  if (cfg.hora_fechada) { const r = b % 60; b = b - r + (r > (cfg.tolerancia_min ?? 15) ? 60 : 0); }
+  const min = Number(cfg.minimo_min || 0);
+  return min > b ? min : b;
+}
+export const value = (w, cfg) => Math.round(billable(w, cfg) / 60 * Number(cfg.valor_hora || 0) * 100) / 100;
+export const temRegras = cfg => cfg.modalidade === 'hora' && (!!cfg.hora_fechada || Number(cfg.minimo_min || 0) > 0);
+export function regrasTxt(cfg) {
+  if (cfg.modalidade !== 'hora') return '';
+  const r = [];
+  if (cfg.hora_fechada) r.push('hora fechada (tolerância de ' + (cfg.tolerancia_min ?? 15) + ' min)');
+  if (Number(cfg.minimo_min || 0) > 0) r.push('mínimo de ' + fmt(cfg.minimo_min) + ' por dia');
+  return r.join(' · ');
+}
 export const firstDay = byDay => Object.keys(byDay).filter(k => byDay[k].length).sort()[0];
 
 // Linhas de um mês (até hoje) e totais. byDay: { 'AAAA-MM-DD': [{hora, editado}] }
@@ -37,7 +56,7 @@ export function monthRows(ym, byDay, cfg, today, nowMin) {
   const [y, m] = ym.split('-').map(Number);
   const first = firstDay(byDay) || today;
   const nd = new Date(y, m, 0).getDate(), rows = [];
-  let h = 0, d = 0, s = 0, v = 0;
+  let h = 0, d = 0, s = 0, v = 0, hp = 0;
   for (let i = 1; i <= nd; i++) {
     const k = ym + '-' + pad(i);
     if (k > today) break;
@@ -45,11 +64,12 @@ export function monthRows(ym, byDay, cfg, today, nowMin) {
     const { w } = worked(marks, k === today, nowMin);
     const t = target(k, cfg), has = marks.length > 0;
     const counts = has || (k < today && k >= first); // dias úteis sem marcação contam a partir do primeiro registo
-    if (has) { h += w; d++; v += value(w, cfg); }
+    const p = has ? billable(w, cfg) : 0;
+    if (has) { h += w; hp += p; d++; v += value(w, cfg); }
     if (counts) s += w - t;
-    rows.push({ k, d: i, w, t, has, counts, saldo: counts ? w - t : null, valor: has ? value(w, cfg) : 0, workday: isWorkday(k, cfg), marks });
+    rows.push({ k, d: i, w, p, t, has, counts, saldo: counts ? w - t : null, valor: has ? value(w, cfg) : 0, workday: isWorkday(k, cfg), marks });
   }
-  return { rows, h, d, s, v: Math.round(v * 100) / 100 };
+  return { rows, h, hp, d, s, v: Math.round(v * 100) / 100 };
 }
 
 // Banco de horas desde o primeiro registo até hoje.

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const sql = readFileSync(new URL('../supabase/migrations/001_ponto_certo.sql', import.meta.url), 'utf8');
+const sql2 = readFileSync(new URL('../supabase/migrations/002_hora_fechada_minimo.sql', import.meta.url), 'utf8');
 const db = new PGlite();
 const A = '22222222-2222-2222-2222-222222222222';
 const B = '33333333-3333-3333-3333-333333333333';
@@ -27,6 +28,8 @@ test('esquema e regras de acesso', async (t) => {
     grant usage on schema public to authenticated, anon;
   `);
   await db.exec(sql);
+  await db.exec(sql2);
+  await db.exec(sql2); // pode correr-se outra vez sem erro
 
   await t.test('criar conta cria o perfil com os dados do formulário', async () => {
     await db.query(`insert into auth.users values ($1,'ana@x.pt',$2)`, [A, {
@@ -82,6 +85,15 @@ test('esquema e regras de acesso', async (t) => {
   await t.test('a pessoa altera os seus dados e os da empresa', async () => {
     const r = await as(A, `update perfis set empresa_nome='Hotel Sol Lda', valor_hora=10 where id='${A}' returning empresa_nome`);
     assert.equal(r.rows[0].empresa_nome, 'Hotel Sol Lda');
+  });
+
+  await t.test('hora fechada e mínimo: valores por omissão e limites', async () => {
+    const d = (await as(A, `select hora_fechada, tolerancia_min, minimo_min from perfis where id='${A}'`)).rows[0];
+    assert.deepEqual(d, { hora_fechada: false, tolerancia_min: 15, minimo_min: 0 });
+    const r = await as(A, `update perfis set hora_fechada=true, tolerancia_min=10, minimo_min=180 where id='${A}' returning minimo_min`);
+    assert.equal(r.rows[0].minimo_min, 180);
+    await assert.rejects(as(A, `update perfis set tolerancia_min=60 where id='${A}'`), /check constraint/);
+    await assert.rejects(as(A, `update perfis set minimo_min=-1 where id='${A}'`), /check constraint/);
   });
 
   await t.test('sem sessão não se lê nada', async () => {

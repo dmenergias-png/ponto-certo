@@ -2,7 +2,7 @@
 import { jsPDF } from 'jspdf';
 import { applyPlugin } from 'jspdf-autotable';
 applyPlugin(jsPDF);
-import { monthRows, totalBank, fmt, eur, ymName, parseKey } from './calc.js';
+import { monthRows, totalBank, fmt, eur, ymName, parseKey, temRegras, regrasTxt } from './calc.js';
 
 const dec = v => (v || 0).toFixed(2).replace('.', ',');
 const marksText = (marks, sep = ' – ') =>
@@ -17,16 +17,16 @@ export function buildReport(perfil, ym, byDay, today, nowMin, emitido = new Date
   const M = monthRows(ym, byDay, perfil, today, nowMin);
   const hora = perfil.modalidade === 'hora';
   return {
-    ym, mes: ymName(ym), hora, perfil, emitido,
+    ym, mes: ymName(ym), hora, perfil, emitido, regras: temRegras(perfil),
     rows: M.rows.slice(),
-    tot: { h: M.h, d: M.d, s: M.s, v: M.v, banco: hora ? 0 : totalBank(byDay, perfil, today, nowMin) },
+    tot: { h: M.h, hp: M.hp, d: M.d, s: M.s, v: M.v, banco: hora ? 0 : totalBank(byDay, perfil, today, nowMin) },
     temEditadas: M.rows.some(r => r.marks.some(x => x.editado)),
     ficheiro: 'registo-ponto-' + slug(perfil.nome) + '-' + ym
   };
 }
 
 const modalidadeTxt = p => p.modalidade === 'hora'
-  ? 'Por hora — ' + eur(Number(p.valor_hora || 0)) + ' por hora'
+  ? 'Por hora — ' + eur(Number(p.valor_hora || 0)) + ' por hora' + (temRegras(p) ? ' · ' + regrasTxt(p) : '')
   : 'Jornada de ' + fmt(p.jornada_min ?? 480) + ' por dia';
 
 const linhas = (pairs) => pairs.filter(([, v]) => v != null && String(v).trim() !== '').map(([l, v]) => l + ': ' + v);
@@ -77,16 +77,22 @@ export function pdf(R) {
   const body = R.rows.map(r => {
     const [wd, dt] = diaTxt(r.k);
     const last = R.hora ? (r.has ? eur(r.valor) : '') : (r.saldo == null || (!r.has && !r.t) ? '' : fmt(r.saldo, true));
-    return [wd, dt, r.has ? marksText(r.marks) : '—', r.has ? fmt(r.w) : '—', last];
+    const row = [wd, dt, r.has ? marksText(r.marks) : '—', r.has ? fmt(r.w) : '—'];
+    if (R.regras) row.push(r.has ? fmt(r.p) : '');
+    return [...row, last];
   });
+  const head = ['Dia', 'Data', 'Marcações', 'Horas', ...(R.regras ? ['A pagar'] : []), R.hora ? 'Valor' : 'Saldo'];
+  const nc = head.length;
   doc.autoTable({
     startY: y,
-    head: [['Dia', 'Data', 'Marcações', 'Horas', R.hora ? 'Valor' : 'Saldo']],
-    body: body.length ? body : [['', '', 'Sem dias neste mês', '', '']],
+    head: [head],
+    body: body.length ? body : [['', '', 'Sem dias neste mês', ...Array(nc - 3).fill('')]],
     margin: { left: M, right: M },
     styles: { font: 'helvetica', fontSize: 8.8, cellPadding: 1.6, textColor: ink, lineColor: [210, 215, 220], lineWidth: 0.1 },
     headStyles: { fillColor: ink, textColor: 255, fontStyle: 'bold' },
-    columnStyles: { 0: { cellWidth: 13 }, 1: { cellWidth: 24 }, 3: { cellWidth: 18, halign: 'right' }, 4: { cellWidth: 24, halign: 'right' } },
+    columnStyles: R.regras
+      ? { 0: { cellWidth: 13 }, 1: { cellWidth: 24 }, 3: { cellWidth: 17, halign: 'right' }, 4: { cellWidth: 18, halign: 'right' }, 5: { cellWidth: 24, halign: 'right' } }
+      : { 0: { cellWidth: 13 }, 1: { cellWidth: 24 }, 3: { cellWidth: 18, halign: 'right' }, 4: { cellWidth: 24, halign: 'right' } },
     didParseCell: d => {
       if (d.section !== 'body') return;
       const r = R.rows[d.row.index];
@@ -98,7 +104,7 @@ export function pdf(R) {
 
   // totais
   const tot = R.hora
-    ? [['Horas no mês', fmt(R.tot.h)], ['Dias trabalhados', String(R.tot.d)], ['Valor a receber', eur(R.tot.v)]]
+    ? [['Horas no mês', fmt(R.tot.h)], ...(R.regras ? [['Horas a pagar', fmt(R.tot.hp)]] : []), ['Dias trabalhados', String(R.tot.d)], ['Valor a receber', eur(R.tot.v)]]
     : [['Horas no mês', fmt(R.tot.h)], ['Dias trabalhados', String(R.tot.d)], ['Saldo do mês', fmt(R.tot.s, true)], ['Banco de horas acumulado', fmt(R.tot.banco, true)]];
   const H = doc.internal.pageSize.getHeight();
   if (y + tot.length * 6 + 52 > H) { doc.addPage(); y = 20; }
@@ -143,10 +149,10 @@ export function csv(R) {
   L.push(['Trabalhador', p.nome, 'Função', p.funcao || '', 'NIF', p.nif || '', 'N.º', p.numero || ''].map(q).join(';'));
   L.push(['Modalidade', modalidadeTxt(p)].map(q).join(';'));
   L.push('');
-  L.push(R.hora ? 'data;marcacoes;horas;valor' : 'data;marcacoes;horas;saldo');
+  L.push(R.hora ? 'data;marcacoes;horas;horas_a_pagar;valor' : 'data;marcacoes;horas;saldo');
   R.rows.filter(r => r.has).forEach(r =>
-    L.push([r.k, marksText(r.marks, ' '), fmt(r.w), R.hora ? dec(r.valor) : fmt(r.saldo, true)].map(q).join(';')));
-  L.push(R.hora ? ['total', '', fmt(R.tot.h), dec(R.tot.v)].join(';') : ['total', '', fmt(R.tot.h), fmt(R.tot.s, true)].join(';'));
+    L.push((R.hora ? [r.k, marksText(r.marks, ' '), fmt(r.w), fmt(r.p), dec(r.valor)] : [r.k, marksText(r.marks, ' '), fmt(r.w), fmt(r.saldo, true)]).map(q).join(';')));
+  L.push(R.hora ? ['total', '', fmt(R.tot.h), fmt(R.tot.hp), dec(R.tot.v)].join(';') : ['total', '', fmt(R.tot.h), fmt(R.tot.s, true)].join(';'));
   if (!R.hora) L.push(['banco de horas acumulado', '', '', fmt(R.tot.banco, true)].join(';'));
   if (R.temEditadas) L.push('* marcação inserida ou corrigida manualmente');
   return '\ufeff' + L.join('\r\n');

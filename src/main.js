@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { pad, key, parseKey, toMin, hhmm, fmt, eur, ymName, label, worked, monthRows, totalBank, isWorkday, target } from './calc.js';
+import { pad, key, parseKey, toMin, hhmm, fmt, eur, ymName, label, worked, monthRows, totalBank, isWorkday, target, value, temRegras, regrasTxt } from './calc.js';
 import { buildReport, pdf, csv } from './report.js';
 
 const $ = id => document.getElementById(id);
@@ -37,6 +37,9 @@ const FIELDS = [
   { k: 'jornada', l: 'Jornada diária', time: 1, def: '08:00', jo: 1 },
   { k: 'intervalo', l: 'Intervalo de almoço', time: 1, def: '01:00', jo: 1 },
   { k: 'valor_hora', l: 'Valor por hora (€)', im: 'decimal', ho: 1, ph: '0,00' },
+  { k: 'minimo', l: 'Mínimo por dia (horas)', im: 'decimal', ho: 1, ph: '0 = sem mínimo' },
+  { k: 'hora_fechada', l: 'Hora fechada', sel: [['0', 'Não'], ['1', 'Sim (arredonda)']], ho: 1 },
+  { k: 'tolerancia', l: 'Tolerância (minutos)', im: 'numeric', def: '15', ho: 1, ph: '15' },
 ];
 const LIM = { nome: 120, funcao: 120, numero: 40, nif: 20, empresa_nome: 160, empresa_nif: 20, empresa_morada: 300 };
 
@@ -52,8 +55,11 @@ function renderFields(box, p) {
     html += `<label class="${cls}"><span>${lab}</span>${ctl}</label>`;
   }
   box.innerHTML = html + '</fieldset>';
-  const mod = $(p + '_modalidade'), sync = () => box.querySelectorAll('.jo,.ho').forEach(l => l.hidden = l.classList.contains('jo') === (mod.value === 'hora'));
-  mod.addEventListener('change', sync); sync();
+  const mod = $(p + '_modalidade'), hf = $(p + '_hora_fechada'), sync = () => {
+    box.querySelectorAll('.jo,.ho').forEach(l => l.hidden = l.classList.contains('jo') === (mod.value === 'hora'));
+    if (mod.value === 'hora') $(p + '_tolerancia').closest('label').hidden = hf.value !== '1';
+  };
+  mod.addEventListener('change', sync); hf.addEventListener('change', sync); sync();
 }
 function fillFields(p, d) {
   for (const f of FIELDS) {
@@ -62,6 +68,9 @@ function fillFields(p, d) {
     if (f.k === 'jornada') el.value = hhmm(d.jornada_min ?? 480);
     else if (f.k === 'intervalo') el.value = hhmm(d.intervalo_min ?? 60);
     else if (f.k === 'valor_hora') el.value = Number(d.valor_hora) ? Number(d.valor_hora).toFixed(2).replace('.', ',') : '';
+    else if (f.k === 'minimo') el.value = Number(d.minimo_min) ? String(Math.round(d.minimo_min / 60 * 100) / 100).replace('.', ',') : '';
+    else if (f.k === 'hora_fechada') el.value = d.hora_fechada === true || d.hora_fechada === 'true' ? '1' : '0';
+    else if (f.k === 'tolerancia') el.value = String(d.tolerancia_min ?? 15);
     else el.value = d[f.k] ?? el.value;
   }
   $(p + '_modalidade').dispatchEvent(new Event('change'));
@@ -79,6 +88,14 @@ function readFields(p) {
   o.valor_hora = vh ? Math.round(parseFloat(vh) * 100) / 100 : 0;
   if (isNaN(o.valor_hora) || o.valor_hora < 0) throw new Error('Valor por hora inválido.');
   if (o.modalidade === 'hora' && !o.valor_hora) throw new Error('Indique o valor por hora.');
+  const mn = v('minimo').replace(/\s|h/gi, '').replace(',', '.');
+  const mh = mn ? parseFloat(mn) : 0;
+  if (isNaN(mh) || mh < 0 || mh > 24) throw new Error('Mínimo por dia inválido (entre 0 e 24 horas).');
+  o.minimo_min = Math.round(mh * 60);
+  o.hora_fechada = v('hora_fechada') === '1';
+  const tl = v('tolerancia') === '' ? 15 : Number(v('tolerancia'));
+  if (!Number.isInteger(tl) || tl < 0 || tl > 59) throw new Error('Tolerância inválida (entre 0 e 59 minutos).');
+  o.tolerancia_min = tl;
   return o;
 }
 renderFields($('upFields'), 'up');
@@ -282,7 +299,7 @@ function renderClock() {
   $('punch').textContent = 'Registar ' + label(p.length, perfil.modalidade).toLowerCase();
   $('punch').disabled = !loaded;
   if (H()) {
-    $('lLeft').textContent = 'Valor hoje'; $('kLeft').textContent = eur(w / 60 * Number(perfil.valor_hora || 0)); $('kLeft').className = 'pos';
+    $('lLeft').textContent = 'Valor hoje'; $('kLeft').textContent = eur(value(w, perfil)); $('kLeft').className = 'pos';
     return;
   }
   const left = target(tk, perfil) - w;
@@ -316,11 +333,12 @@ function renderMonth() {
   $('lBal').textContent = H() ? 'Valor no mês' : 'Saldo do mês';
   $('sBal').textContent = H() ? eur(M.v) : fmt(M.s, true);
   $('sBal').className = H() ? 'pos' : (M.s < 0 ? 'neg' : M.s > 0 ? 'pos' : '');
-  $('bank').textContent = H() ? '' : 'Banco de horas acumulado: ' + fmt(totalBank(byDay, perfil, tk, nowMin()), true);
+  $('bank').textContent = H() ? (temRegras(perfil) ? 'Horas a pagar: ' + fmt(M.hp) + ' · ' + regrasTxt(perfil) : '')
+    : 'Banco de horas acumulado: ' + fmt(totalBank(byDay, perfil, tk, nowMin()), true);
   const J = perfil.jornada_min || 480;
   $('bars').innerHTML = M.rows.slice().reverse().map(r => {
     const wd = parseKey(r.k).toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '').slice(0, 3);
-    const right = H() ? `<em>${r.has ? esc(eur(r.valor)) : ''}</em>`
+    const right = H() ? `<em>${r.has ? (r.p !== r.w ? esc(fmt(r.p)) + ' · ' : '') + esc(eur(r.valor)) : ''}</em>`
       : `<em class="${r.saldo < 0 ? 'neg' : r.saldo > 0 ? 'pos' : ''}">${r.saldo != null && (r.has || r.t) ? fmt(r.saldo, true) : ''}</em>`;
     return `<button type="button" role="listitem" class="bar${r.workday ? '' : ' we'}${r.k === sel ? ' sel' : ''}" data-k="${r.k}">
       <span>${pad(r.d)} ${esc(wd)}</span>
@@ -333,7 +351,7 @@ function renderMonth() {
 function renderIdent() {
   $('who').textContent = perfil.nome + ' · ' + perfil.empresa_nome;
   $('ident').innerHTML = `<b>${esc(perfil.nome)}</b>${perfil.funcao ? ' · ' + esc(perfil.funcao) : ''}<br>${esc(perfil.empresa_nome)}` +
-    (H() ? `<br>${esc(eur(Number(perfil.valor_hora || 0)))} por hora` : `<br>Jornada de ${esc(fmt(perfil.jornada_min))}`);
+    (H() ? `<br>${esc(eur(Number(perfil.valor_hora || 0)))} por hora${temRegras(perfil) ? ' · ' + esc(regrasTxt(perfil)) : ''}` : `<br>Jornada de ${esc(fmt(perfil.jornada_min))}`);
 }
 function renderAll() { renderIdent(); renderClock(); renderDay(); renderMonth(); }
 

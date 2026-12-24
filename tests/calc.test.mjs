@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { worked, monthRows, totalBank, fmt, label } from '../src/calc.js';
+import { worked, monthRows, totalBank, fmt, label, billable, value, regrasTxt } from '../src/calc.js';
 import { buildReport, csv, slug, empresaLinhas, trabalhadorLinhas } from '../src/report.js';
 
 const cfg = { modalidade: 'jornada', jornada_min: 480, dias_uteis: '12345', valor_hora: 0 };
@@ -63,4 +63,31 @@ test('relatório: campos vazios não aparecem, nome do ficheiro, CSV', () => {
   assert.match(c, /2026-12-01;09:00\* 17:00;8h00;0h00/);
   assert.match(c, /\* marcação inserida/);
   assert.match(c, /Empresa;Café Central/);
+});
+
+test('por hora: hora fechada com tolerância e mínimo por dia', () => {
+  const h = { modalidade: 'hora', valor_hora: 10, hora_fechada: true, tolerancia_min: 15, minimo_min: 0 };
+  assert.equal(billable(195, h), 180);            // 3h15 -> 3h (dentro da tolerância)
+  assert.equal(billable(196, h), 240);            // 3h16 -> 4h
+  assert.equal(billable(180, h), 180);            // hora certa não muda
+  assert.equal(billable(10, h), 0);               // 10 min sem mínimo -> 0
+  const mn = { modalidade: 'hora', valor_hora: 10, minimo_min: 180 };
+  assert.equal(billable(90, mn), 180);            // 1h30 -> mínimo de 3h
+  assert.equal(billable(200, mn), 200);           // acima do mínimo conta o real
+  assert.equal(billable(0, mn), 0);               // dia sem trabalho não paga mínimo
+  const ambos = { ...h, minimo_min: 180 };
+  assert.equal(billable(130, ambos), 180);        // 2h10 -> 2h -> mínimo 3h
+  assert.equal(billable(200, ambos), 240);        // 3h20 -> 4h
+  assert.equal(value(200, ambos), 40);
+  assert.equal(billable(200, { ...ambos, modalidade: 'jornada' }), 200); // só na modalidade por hora
+  assert.equal(regrasTxt(ambos), 'hora fechada (tolerância de 15 min) · mínimo de 3h00 por dia');
+  const d = { '2026-12-01': [{ hora: '09:00' }, { hora: '12:20' }], '2026-12-02': [{ hora: '09:00' }, { hora: '10:00' }] };
+  const M = monthRows('2026-12', d, ambos, '2026-12-03', 0);
+  assert.equal(M.h, 260);                         // trabalhado 3h20 + 1h00
+  assert.equal(M.hp, 240 + 180);                  // a pagar 4h + 3h
+  assert.equal(M.v, 70);
+  const c = csv(buildReport({ ...ambos, nome: 'Rui', empresa_nome: 'X' }, '2026-12', d, '2026-12-03', 0));
+  assert.match(c, /2026-12-01;09:00 12:20;3h20;4h00;40,00/);
+  assert.match(c, /total;;4h20;7h00;70,00/);
+  assert.match(c, /mínimo de 3h00 por dia/);
 });

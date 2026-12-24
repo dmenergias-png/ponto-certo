@@ -17,7 +17,7 @@ Tecnologia: HTML + JavaScript (Vite), [Supabase](https://supabase.com) para as c
 1. Crie uma conta em https://supabase.com e um **New project**.
    - **Region:** escolha **Central EU (Frankfurt)** ou **West EU (Ireland)**, para os dados ficarem na UE.
    - Guarde a palavra-passe da base de dados num local seguro.
-2. Abra **SQL Editor → New query**, cole todo o conteúdo de `supabase/migrations/001_ponto_certo.sql` e carregue em **Run**.
+2. Abra **SQL Editor → New query**, cole todo o conteúdo de `supabase/migrations/001_ponto_certo.sql` e carregue em **Run**. Depois faça o mesmo com `supabase/migrations/002_hora_fechada_minimo.sql` (pela ordem dos números).
 3. Abra **Authentication → Sign In / Providers → Email** e **desligue "Confirm email"**. Assim a conta fica ativa logo e o site não envia emails.
 4. Em **Project Settings → API**, copie o **Project URL** e a **anon public key**.
 
@@ -63,4 +63,5 @@ Os testes da base de dados (`tests/db.test.mjs`) correm o SQL num PostgreSQL em 
 | `src/report.js` | PDF e CSV do mês |
 | `src/style.css` | Estilos |
 | `supabase/migrations/001_ponto_certo.sql` | Tabelas, regras de acesso, histórico e funções |
+| `supabase/migrations/002_hora_fechada_minimo.sql` | Hora fechada (com tolerância) e mínimo de horas por dia, na modalidade por hora |
 | `tests/` | Testes automáticos |
