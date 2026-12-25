@@ -7,6 +7,7 @@ import { PGlite } from '@electric-sql/pglite';
 
 const sql = readFileSync(new URL('../supabase/migrations/001_ponto_certo.sql', import.meta.url), 'utf8');
 const sql2 = readFileSync(new URL('../supabase/migrations/002_hora_fechada_minimo.sql', import.meta.url), 'utf8');
+const sql3 = readFileSync(new URL('../supabase/migrations/003_sem_copia_dos_dados.sql', import.meta.url), 'utf8');
 const db = new PGlite();
 const A = '22222222-2222-2222-2222-222222222222';
 const B = '33333333-3333-3333-3333-333333333333';
@@ -51,6 +52,19 @@ test('esquema e regras de acesso', async (t) => {
     await assert.rejects(as(C, `select * from registar_ponto()`), /Preencha primeiro/);
     await as(C, `insert into perfis (id, nome, empresa_nome) values ('${C}', 'Carla', 'Café Central')`);
     await assert.rejects(as(C, `insert into perfis (id, nome, empresa_nome) values ('${A}', 'X', 'Y')`), /row-level security|duplicate/);
+  });
+
+  await t.test('a cópia dos dados do perfil sai da conta de acesso e o perfil fica', async () => {
+    const D = '55555555-5555-5555-5555-555555555555';
+    await db.query(`insert into auth.users values ($1,'d@x.pt',$2)`, [D, { nome: 'Dina', nif: '111111111' }]); // sem perfil
+    await db.query(`update auth.users set raw_user_meta_data = raw_user_meta_data || '{"email_verified": true}' where id=$1`, [A]);
+    const antes = (await as(A, `select * from perfis`)).rows;
+    await db.exec(sql3);
+    await db.exec(sql3); // pode correr-se outra vez sem erro
+    const meta = async id => (await db.query(`select raw_user_meta_data m from auth.users where id=$1`, [id])).rows[0].m;
+    assert.deepEqual(await meta(A), { email_verified: true });
+    assert.deepEqual(await meta(D), { nome: 'Dina', nif: '111111111' });
+    assert.deepEqual((await as(A, `select * from perfis`)).rows, antes);
   });
 
   await t.test('registar ponto usa a hora do servidor e não fica "editado"', async () => {

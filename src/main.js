@@ -143,14 +143,10 @@ $('fUp').addEventListener('submit', e => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('upEmail').value.trim())) throw new Error('Email inválido.');
       if ($('upPw').value.length < 8) throw new Error('A palavra-passe tem de ter pelo menos 8 caracteres.');
     } catch (err) { $('upErr').textContent = err.message; return; }
-    const meta = Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v == null ? '' : String(v)]));
-    pendente = d; // o que a pessoa preencheu vale já, mesmo que a sessão abra antes do upsert terminar
-    const { data, error } = await sb.auth.signUp({ email: $('upEmail').value.trim(), password: $('upPw').value, options: { data: meta } });
+    pendente = d; // o perfil é gravado em onSession, quando a sessão abre; os dados não vão para a conta de acesso
+    const { data, error } = await sb.auth.signUp({ email: $('upEmail').value.trim(), password: $('upPw').value });
     if (error) { pendente = null; $('upErr').textContent = errMsg(error); return; }
-    if (!data.session) { pendente = null; $('upErr').textContent = ''; toast('Conta criada. Confirme o email que recebeu e depois entre.'); tab(false); return; }
-    // o perfil é criado na base de dados; aqui garante-se que fica com todos os campos
-    const { error: e2 } = await sb.from('perfis').upsert({ id: data.user.id, ...d });
-    if (e2) toast('Conta criada, mas alguns dados não foram guardados: ' + errMsg(e2) + ' Confirme em "Os meus dados".');
+    if (!data.session) { pendente = null; $('upErr').textContent = ''; toast('Conta criada. Confirme o email que recebeu e depois entre.'); tab(false); }
   });
 });
 document.querySelectorAll('.out').forEach(b => b.addEventListener('click', () => sb.auth.signOut()));
@@ -366,6 +362,16 @@ async function startApp() {
 async function onSession(session) {
   user = session?.user || null;
   if (!user) { perfil = null; byDay = {}; show('vAuth'); return; }
+  const novo = pendente; pendente = null;
+  if (novo) {
+    const { data, error } = await sb.from('perfis').upsert({ id: user.id, ...novo }).select().single();
+    if (error) {
+      fillFields('su', novo); show('vSetup');
+      $('setupErr').textContent = 'A conta foi criada, mas os dados não foram guardados: ' + errMsg(error) + ' Tente guardar de novo.';
+      return;
+    }
+    perfil = data; startApp(); return;
+  }
   const { data, error } = await sb.from('perfis').select('*').eq('id', user.id).maybeSingle();
   if (error) { toast(errMsg(error)); show('vAuth'); return; }
   if (!data) {
@@ -373,8 +379,7 @@ async function onSession(session) {
     fillFields('su', { ...m, jornada_min: Number(m.jornada_min) || 480, intervalo_min: Number(m.intervalo_min) || 60 });
     show('vSetup'); return;
   }
-  perfil = pendente ? { ...data, ...pendente } : data;
-  pendente = null;
+  perfil = data;
   startApp();
 }
 
