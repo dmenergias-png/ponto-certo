@@ -1,8 +1,11 @@
+/* Letras servidas pelo próprio site: nada é pedido à Google. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter-tight";
 :root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#525c66,#9aa5ae);--line:light-dark(#b9c2ca,#323a41);--red:#e8251a;--dark:light-dark(#0b0d0f,#000);--ok:light-dark(#1d6b3a,#5fd08a)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
-h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Variable",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3,.big{font-family:"Inter Tight Variable","Inter Variable",sans-serif;font-weight:700;line-height:1.05}
 h1{font-size:clamp(22px,3vw,28px);margin:0}
 h2{font-size:20px;margin:0 0 12px}
 a{color:inherit}
@@ -32,7 +35,7 @@ section,.card{background:var(--panel);border-radius:14px;padding:20px}
 .hero{background:var(--dark);color:#fff;padding:clamp(28px,6vw,72px) max(5vw,16px);display:flex;flex-direction:column;justify-content:center;gap:20px}
 .hero h1{font-size:clamp(36px,5vw,52px)}
 .hero p{color:#b8c1c9;max-width:34em;margin:0}
-.hero .clockface{font:700 clamp(56px,10vw,110px)/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero .clockface{font:700 clamp(56px,10vw,110px)/1 "Inter Tight Variable",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .hero .clockface span{color:#e8251a}
 .authbox{padding:clamp(24px,5vw,56px) max(5vw,16px);display:flex;flex-direction:column;gap:16px;justify-content:center}
 .tabs{display:flex;gap:4px;background:var(--panel);border-radius:10px;padding:4px;max-width:420px}
@@ -40,7 +43,7 @@ section,.card{background:var(--panel);border-radius:14px;padding:20px}
 .tabs button[aria-selected=true]{background:var(--dark);color:#fff}
 form{display:grid;gap:12px}
 fieldset{border:0;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-fieldset legend{font:700 16px/1.2 "Inter Tight",sans-serif;padding:8px 0 0;grid-column:1/-1}
+fieldset legend{font:700 16px/1.2 "Inter Tight Variable",sans-serif;padding:8px 0 0;grid-column:1/-1}
 fieldset .full{grid-column:1/-1}
 @media(max-width:520px){fieldset{grid-template-columns:minmax(0,1fr)}}
 label{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
@@ -51,14 +54,14 @@ label b{color:var(--red);font-weight:600}
 #date{color:#b8c1c9;font-size:15px}#date::first-letter{text-transform:uppercase}
 #now{font-size:clamp(56px,9vw,96px);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #now span{color:#6f7a84;font-size:.45em}
-#punch{min-height:84px;border:0;background:var(--red);color:#fff;font:700 clamp(20px,2.4vw,24px)/1.1 "Inter Tight",sans-serif;border-radius:12px}
+#punch{min-height:84px;border:0;background:var(--red);color:#fff;font:700 clamp(20px,2.4vw,24px)/1.1 "Inter Tight Variable",sans-serif;border-radius:12px}
 #punch:active{transform:scale(.98)}
 #state{display:flex;align-items:center;gap:8px;font-size:15px}
 #dot{width:12px;height:12px;border-radius:50%;background:#6f7a84;flex:none}
 #dot.on{background:#3ddc84;box-shadow:0 0 0 4px #3ddc8433}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#2c333a;border-radius:10px;overflow:hidden}
 .kpis div{background:#111518;padding:10px 12px}
-.kpis b{display:block;font:700 24px/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.kpis b{display:block;font:700 24px/1.1 "Inter Tight Variable",sans-serif;font-variant-numeric:tabular-nums}
 .kpis small{color:#9aa5ae;font-size:13px}
 .hora .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.hora .kpis div:last-child{display:none}
 .pos{color:var(--ok)}.neg{color:var(--red)}
@@ -91,7 +94,7 @@ ol#today{list-style:none;margin:0;padding:0}
 .bar b{font-weight:600;text-align:end}
 .bar em{font-style:normal;text-align:end}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.sum b{display:block;font:700 28px/1.1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.sum b{display:block;font:700 28px/1.1 "Inter Tight Variable",sans-serif;font-variant-numeric:tabular-nums}
 .sum small{color:var(--mute);font-size:13px}
 .report{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
 .report h3{font-size:17px;margin:0}
